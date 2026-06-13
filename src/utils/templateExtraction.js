@@ -1,25 +1,24 @@
 import { VEHICLE_SAMPLE_TEMPLATE } from "@/config/formTemplates";
+import { extractVehicleSampleFormData, sampleFormConfidence } from "./sampleFormParser";
 
 const OCR_SPACE_URL = "https://api.ocr.space/parse/image";
 
 export async function extractByFixedTemplate(file, template = VEHICLE_SAMPLE_TEMPLATE) {
   const image = await loadImage(file);
   const formCanvas = cropFormCanvas(image, template.imageBox);
-  const data = {
-    documentType: "vehicle_registration"
-  };
-  const rawLines = [];
+  const fullFormBlob = await canvasToBlob(formCanvas);
+  const fullText = await readFieldWithOcrSpace(fullFormBlob);
+  const parsed = extractVehicleSampleFormData(fullText);
+  let data = { ...parsed };
+  let rawLines = fullText ? [fullText] : [];
 
-  for (const field of template.fields) {
-    const blob = await cropFieldBlob(formCanvas, field.box);
-    const text = await readFieldWithOcrSpace(blob);
-    const value = normalizeTemplateValue(field.key, text);
-    data[field.key] = value;
-    rawLines.push(`${field.label}: ${value || text}`);
+  if (sampleFormConfidence(data) < 0.75) {
+    const fieldResult = await extractMissingFields(formCanvas, template, data);
+    data = fieldResult.data;
+    rawLines = [...rawLines, ...fieldResult.rawLines];
   }
 
-  const filled = template.fields.filter((field) => Boolean(data[field.key])).length;
-  const confidence = Number(Math.min(0.96, filled / template.fields.length).toFixed(2));
+  const confidence = sampleFormConfidence(data);
 
   return {
     fileName: file.name,
@@ -48,6 +47,22 @@ export async function extractByFixedTemplate(file, template = VEHICLE_SAMPLE_TEM
     sheetName: "Vehicle Records",
     columns: []
   };
+}
+
+async function extractMissingFields(formCanvas, template, currentData) {
+  const data = { ...currentData };
+  const rawLines = [];
+  const importantMissing = template.fields.filter((field) => !data[field.key]);
+
+  for (const field of importantMissing) {
+    const blob = await cropFieldBlob(formCanvas, field.box);
+    const text = await readFieldWithOcrSpace(blob);
+    const value = normalizeTemplateValue(field.key, text);
+    data[field.key] = value;
+    rawLines.push(`${field.label}: ${value || text}`);
+  }
+
+  return { data, rawLines };
 }
 
 function cropFormCanvas(image, box) {
@@ -82,6 +97,10 @@ async function cropFieldBlob(formCanvas, box) {
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.drawImage(formCanvas, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
 
+  return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+}
+
+function canvasToBlob(canvas) {
   return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
 }
 

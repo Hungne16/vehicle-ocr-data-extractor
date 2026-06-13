@@ -63,9 +63,14 @@ export function extractYear(value) {
 }
 
 export function cleanValue(value) {
-  return String(value || "")
+  const raw = String(value || "");
+  const afterAnswer = raw.match(/(?:answer|value|gia tri)\s*[:\-–—]\s*(.+)$/i)?.[1] || raw;
+
+  return afterAnswer
     .split(/\r?\n/)[0]
     .replace(/^[\s:;,\-.–—]+/, "")
+    .replace(/[.\-–—_]{2,}/g, " ")
+    .replace(/\([^)]*\)/g, " ")
     .replace(/\s{2,}/g, " ")
     .trim();
 }

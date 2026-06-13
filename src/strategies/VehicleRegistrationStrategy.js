@@ -1,4 +1,5 @@
 import DocumentExtractionStrategy from "./DocumentExtractionStrategy";
+import { extractVehicleSampleFormData } from "@/utils/sampleFormParser";
 import { calculateConfidence } from "@/utils/confidenceCalculator";
 import {
   extractDateByLabels,
@@ -13,28 +14,31 @@ export default class VehicleRegistrationStrategy extends DocumentExtractionStrat
   }
 
   extractByRegex(text) {
+    const sampleData = extractVehicleSampleFormData(text);
     const manufactureRaw = findByLabels(text, [
       "Năm / Nước sản xuất",
+      "Nam / Nuoc san xuat",
       "Năm sản xuất",
+      "Nam san xuat",
       "Nam / Nuoc san xuat",
       "Manufacture year"
     ]);
 
     const data = {
       documentType: "vehicle_registration",
-      plateNumber: extractPlateNumber(text),
-      ownerName: findByLabels(text, ["Chủ xe", "Tên chủ xe", "Owner", "Full name"]),
-      brand: findByLabels(text, ["Hãng xe", "Nhãn hiệu", "Brand", "Make"]),
-      model: findByLabels(text, ["Dòng xe", "Số loại", "Model", "Type"]),
-      color: findByLabels(text, ["Màu sơn", "Màu xe", "Color"]),
-      manufactureYear: extractYear(manufactureRaw) || extractYear(text),
-      chassisNumber: findByLabels(text, ["Số khung", "Chassis No.", "Chassis number", "VIN"]),
-      engineNumber: findByLabels(text, ["Số động cơ", "Số máy", "Engine No.", "Engine number"]),
-      issuedDate: extractDateByLabels(text, ["Ngày cấp", "Ngày đăng ký", "Issued date", "Registration date"]),
+      plateNumber: sampleData.plateNumber || extractPlateNumber(text),
+      ownerName: sampleData.ownerName || findByLabels(text, ["Chủ xe", "Chu xe", "Tên chủ xe", "Ten chu xe", "Owner", "Full name"]),
+      brand: sampleData.brand || findByLabels(text, ["Hãng xe", "Hang xe", "Nhãn hiệu", "Nhan hieu", "Brand", "Make"]),
+      model: sampleData.model || findByLabels(text, ["Dòng xe", "Dong xe", "Số loại", "So loai", "Model", "Type"]),
+      color: sampleData.color || findByLabels(text, ["Màu sơn", "Mau son", "Màu xe", "Mau xe", "Color"]),
+      manufactureYear: sampleData.manufactureYear || extractYear(manufactureRaw) || extractYear(text),
+      chassisNumber: sampleData.chassisNumber || findByLabels(text, ["Số khung", "So khung", "Chassis No.", "Chassis number", "VIN"]),
+      engineNumber: sampleData.engineNumber || findByLabels(text, ["Số động cơ", "So dong co", "Số máy", "So may", "Engine No.", "Engine number"]),
+      issuedDate: sampleData.issuedDate || extractDateByLabels(text, ["Ngày cấp", "Ngay cap", "Ngày đăng ký", "Ngay dang ky", "Issued date", "Registration date"]),
       validUntil: "",
       inspectionReportNumber: "",
       inspectionCenter: "",
-      note: ""
+      note: sampleData.note || ""
     };
 
     return { ...data, confidence: this.getConfidence(data) };
