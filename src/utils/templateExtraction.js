@@ -1,5 +1,5 @@
 import { VEHICLE_SAMPLE_TEMPLATE } from "@/config/formTemplates";
-import { extractVehicleSampleFormData, sampleFormConfidence } from "./sampleFormParser";
+import { extractVehicleSampleFormData, normalizeFieldValue, sampleFormConfidence } from "./sampleFormParser";
 
 const OCR_SPACE_URL = "https://api.ocr.space/parse/image";
 
@@ -132,25 +132,7 @@ async function readFieldWithOcrSpace(blob) {
 }
 
 function normalizeTemplateValue(key, text) {
-  const value = String(text || "").trim();
-  if (!value) return "";
-
-  if (key === "plateNumber") {
-    const match = value.match(/\d{2}[A-Z]{1,2}[-\s]?\d{3}[.\s]?\d{2}/i);
-    return match ? match[0].toUpperCase().replace(/\s+/g, "") : value.toUpperCase();
-  }
-
-  if (key === "manufactureYear") {
-    const match = value.match(/(?:19|20)\d{2}/);
-    return match ? match[0] : value;
-  }
-
-  if (key === "issuedDate") {
-    const match = value.match(/\d{1,2}\s*[/-]\s*\d{1,2}\s*[/-]\s*\d{2,4}/);
-    return match ? match[0].replace(/\s+/g, "") : value;
-  }
-
-  return value.replace(/^[.:;\-\s]+/, "").trim();
+  return normalizeFieldValue(key, text);
 }
 
 function loadImage(file) {
